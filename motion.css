@@ -1,0 +1,47 @@
+/* motion.css — animations d'Aurèle. À copier tel quel dans toute UI, puis appliquer les classes. */
+:root {
+  /* vrai ressort (dépasse puis se pose), pas une courbe linéaire */
+  --spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.067, 1.099 24.3%,
+    1.108 26%, 1.104, 1.088 30.6%, 1.026 38.2%, 1.008 42%, 0.996 46.8%, 0.991 53.7%, 1.001 71.4%, 1);
+  --spring-dur: 560ms;
+  --out: cubic-bezier(.16, 1, .3, 1);
+}
+
+/* 1. Pulse au clic : on SENT le bouton s'enfoncer puis rebondir */
+.press { transition: transform var(--spring-dur) var(--spring); }
+.press:active { transform: scale(.92); transition-duration: 90ms; transition-timing-function: ease-out; }
+
+/* 2. Survol : l'élément cliquable grossit franchement */
+.grow { transition: transform var(--spring-dur) var(--spring); }
+@media (hover: hover) { .grow:hover { transform: scale(1.05); } }
+.press.grow:active { transform: scale(.94); }
+
+/* 3. Apparition : fondu + flou + ressort, avec décalage entre enfants (style="--i:0..n") */
+.enter { animation: enter var(--spring-dur) var(--spring) both; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes enter { from { opacity: 0; filter: blur(14px); transform: translateY(18px) scale(.94); } }
+
+/* 4. Révélation au masque pour images, graphiques, gros titres */
+.reveal { animation: reveal 700ms var(--out) both; animation-delay: calc(var(--i, 0) * 60ms); }
+@keyframes reveal { from { clip-path: inset(0 0 100% 0); transform: translateY(12px); } to { clip-path: inset(0); } }
+
+/* 5. Fond flouté derrière modale / tiroir */
+.backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / .45); backdrop-filter: blur(18px) saturate(1.2);
+  animation: fade 220ms ease-out both; }
+.sheet { animation: enter var(--spring-dur) var(--spring) both; }
+@keyframes fade { from { opacity: 0; } }
+
+/* Retour succès / erreur */
+.ok { animation: ok 500ms var(--spring); }
+@keyframes ok { 40% { transform: scale(1.08); } }
+.ko { animation: ko 380ms ease-out; }
+@keyframes ko { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+
+/* Changement d'écran : View Transitions (JS : document.startViewTransition(() => render())) */
+::view-transition-old(root) { animation: 180ms ease-in both vt-out; }
+::view-transition-new(root) { animation: var(--spring-dur) var(--spring) both vt-in; }
+@keyframes vt-out { to { opacity: 0; filter: blur(8px); transform: scale(.98); } }
+@keyframes vt-in { from { opacity: 0; filter: blur(8px); transform: scale(1.02); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::view-transition-group(*) { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
