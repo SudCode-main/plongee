@@ -5,7 +5,7 @@
 const app = document.getElementById("app");
 const cfg = window.PLONGEE_CONFIG || {};
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const lancerJeu = () => { const s = document.createElement("script"); s.src = "app.js?v=18"; document.body.append(s); };
+const lancerJeu = () => { const s = document.createElement("script"); s.src = "app.js?v=19"; document.body.append(s); };
 
 if (!cfg.url || !cfg.anon || !window.supabase) { window.COMPTE = null; return lancerJeu(); }
 
