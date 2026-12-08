@@ -408,6 +408,11 @@ img.proj-b { width: 9%; transform: scaleX(-1); }
 @keyframes flou { from { filter: blur(7px); } to { filter: blur(0); } }
 
 /* ---------- raids ---------- */
+.bloc-raid { display: flex; align-items: center; justify-content: space-between; gap: 24px; background: var(--surface); border-radius: var(--r); padding: 24px; margin: 24px 0 8px; }
+.bloc-raid h2 { margin: 0 0 8px; }
+.bloc-raid p { margin: 0; color: var(--texte-2); }
+.bloc-raid .btn { flex: none; width: auto; }
+@media (max-width: 640px) { .bloc-raid { flex-direction: column; align-items: stretch; } .bloc-raid .btn { width: 100%; } }
 .rejoindre { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 #code-raid { text-transform: uppercase; letter-spacing: .3em; font-weight: 700; }
 .salon { text-align: center; }

@@ -513,6 +513,7 @@ function vReglages() {
 
 function render(nouveau) {
   const dessiner = () => {
+    if (ecran !== "raid" && raid?.hall) fermerHall();
     document.body.classList.toggle("lecture", S.set.lecture);
     document.body.classList.toggle("grand", S.set.grand);
     document.body.classList.toggle("calme", S.set.calme);
@@ -794,7 +795,10 @@ function vArene() {
   }).join("");
   return { main: `${hud()}<h1 class="reveal">L'arène</h1>
     <p class="enter" style="--i:1">Chaque bonne réponse est une attaque : plus la question est dure, plus elle frappe fort. Une mauvaise réponse laisse le boss frapper de toutes ses forces. Chaque boss a un mini-boss pour s'entraîner avant lui.</p>
-    <div class="boss-liste">${liste}</div>`, dock: `<button class="btn primary press grow" data-a="raid">Raid à plusieurs<span class="sub">Un salon, un code, toute l'équipe contre le même boss</span></button>`, nav: nav("arene") };
+    <section class="bloc-raid enter" style="--i:2"><div><h2>Jouer en groupe</h2><p>Ouvre un salon ou rejoins celui d'un camarade : toute l'équipe affronte le même boss, en temps réel, chacun depuis son téléphone.</p></div>
+      <button class="btn primary press grow" data-a="raid">Voir les salons</button></section>
+    <h2 class="enter" style="--i:3">En solo</h2>
+    <div class="boss-liste">${liste}</div>`, nav: nav("arene") };
 }
 
 // ---------- écran : le combat ----------
@@ -875,7 +879,9 @@ const BR = id => BS[id] || MINI[id];
 const miniDe = chef => Object.keys(MINI).find(k => MINI[k].chef === chef);
 const pvRaid = (B, n) => Math.round(B.pv * (0.5 + 0.6 * n));
 const LETTRES = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-const monId = () => window.COMPTE?.id || sessionStorage.getItem("plongee-id") || (sessionStorage.setItem("plongee-id", Math.random().toString(36).slice(2, 10)), sessionStorage.getItem("plongee-id"));
+const idOnglet = () => sessionStorage.getItem("plongee-id") || (sessionStorage.setItem("plongee-id", Math.random().toString(36).slice(2, 10)), sessionStorage.getItem("plongee-id"));
+// un joueur par onglet : le même compte sur le téléphone et l'ordinateur compte pour deux
+const monId = () => (window.COMPTE?.id ? window.COMPTE.id.slice(0, 8) + "-" : "") + idOnglet();
 const monPseudo = () => window.COMPTE?.pseudo || sessionStorage.getItem("plongee-pseudo") || "Plongeur " + monId().slice(0, 3).toUpperCase();
 const lirePseudo = () => { const ps = document.getElementById("pseudo-raid")?.value.trim(); if (ps) sessionStorage.setItem("plongee-pseudo", ps.slice(0, 20)); };
 const RAID_SPECIAUX = [
@@ -893,21 +899,40 @@ function imgJoueur(j) {
 }
 const intervalle = E => [10000, 8000, 6500][E.phase] / (BR(E.boss).force || 1);
 
-function ouvrirRaid() { raid = { vue: "accueil", msg: "" }; aller("raid"); }
+// hall : chaque hôte s'y annonce tant que son salon attend des joueurs ; les autres voient la liste et rejoignent d'un clic
+function fermerHall() { raid?.hall?.fermer(); if (raid) { raid.hall = null; raid.salons = []; } }
+function ouvrirHall() {
+  if (raid.hall) return;
+  raid.salons = [];
+  raid.hall = RESEAU.salon("HALL", { id: monId() + "-v" }, { message() {}, membres: l => {
+    if (!raid) return; raid.salons = l.filter(x => x.code && x.code !== raid.code);
+    const el = document.getElementById("salons-ouverts"); if (el) el.innerHTML = listeSalons();
+  } });
+}
+function listeSalons() {
+  if (!raid?.salons?.length) return `<p class="muted">Aucun salon ouvert pour l'instant. Ouvre le tien plus bas, ou attends qu'un camarade en ouvre un.</p>`;
+  return raid.salons.map((x, i) => { const B = BR(x.boss); return `<button class="boss-fiche press grow enter" style="--i:${i}" data-a="raid-join" data-v="${esc(x.code)}">
+    <span class="portrait ${B?.nb ? "nb" : ""}">${B ? `<span class="spr" style="background-image:url(${BOSS.feuille(x.boss, 0)})"></span>` : ""}</span>
+    <span class="bf-txt"><b>${esc(B?.nom || "Boss")}</b><span>Salon de ${esc(x.pseudo || "un plongeur")} · ${x.n || 1} joueur${(x.n || 1) > 1 ? "s" : ""} · code ${esc(x.code)}</span></span></button>`; }).join("");
+}
+function ouvrirRaid() { fermerHall(); raid = { vue: "accueil", msg: "" }; aller("raid"); }
 function connecter(code, hote, boss) {
   const moi = { id: monId(), pseudo: monPseudo(), skin: S.skin, hote, img: S.skin === "photo" && S.photo ? BOSS.sousMarin(ART.SKINS.find(k => k.id === "photo")) : null };
+  fermerHall();
   raid = { vue: "salon", code, hote, boss, moi, membres: [], journal: [], etat: null, msg: "", t0: Date.now() };
+  if (hote) raid.annonce = RESEAU.salon("HALL", { id: moi.id + "-h", code, boss, pseudo: moi.pseudo, n: 1 }, { message() {}, membres() {} });
   raid.reseau = RESEAU.salon(code, moi, { message: recevoir, membres: m => { raid && majMembres(m); } });
   if (!hote) setTimeout(() => { if (raid && raid.code === code && !raid.boss) { raid.msg = `Aucun salon ouvert avec le code ${code}.`; raid.reseau.fermer(); raid.vue = "accueil"; render(); } }, 7000);
   render(true);
 }
 function quitterRaid() {
   window.speechSynthesis?.cancel();
-  if (raid) { clearInterval(raid.tic); raid.reseau?.fermer(); }
+  if (raid) { clearInterval(raid.tic); raid.reseau?.fermer(); raid.annonce?.fermer(); fermerHall(); }
   raid = null; seance = null; aller("arene");
 }
 function majMembres(liste) {
   raid.membres = liste;
+  raid.annonce?.maj({ n: liste.length || 1 });
   if (raid.hote) {
     raid.reseau?.envoyer("salon", { boss: raid.boss });
     const E = raid.etat;
@@ -926,6 +951,7 @@ function majMembres(liste) {
 // ---------- côté hôte ----------
 function lancerRaid() {
   if (!raid?.hote) return;
+  raid.annonce?.fermer(); raid.annonce = null; // salon lancé : il disparaît du hall
   const mini = miniDe(raid.boss), B = BR(mini || raid.boss), n = raid.membres.length || 1, pv = pvRaid(B, n);
   const E = raid.etat = { boss: mini || raid.boss, chef: raid.boss, manche: mini ? 1 : 0, pv, pvMax: pv, phase: 0, souffle: false, bouclier: 0, nAtt: 0, humeur: B.humeurs ? alea(B.humeurs) : null,
     joueurs: Object.fromEntries((raid.membres.length ? raid.membres : [raid.moi]).map(m => [m.id, { pseudo: m.pseudo, skin: m.skin, img: m.img, pv: PV_JOUEUR }])),
@@ -1086,8 +1112,9 @@ function vRaidSalon() {
   if (!raid) raid = { vue: "accueil", msg: "" };
   const local = !window.COMPTE?.sb;
   if (raid.vue === "accueil") {
+    ouvrirHall();
     const boss = Object.entries(BS).sort((a, b) => a[1].rang - b[1].rang).map(([id, B], i) => {
-      const ok = bossVisibles() && bossOuvert(id);
+      const ok = bossVisibles() && !B.bientot; // en équipe, tous les boss sont ouverts
       return `<button class="boss-fiche press grow enter" style="--i:${i + 3}" data-a="raid-creer" data-v="${id}" ${ok ? "" : "disabled"}>
         <span class="portrait ${ok ? "" : "ferme"} ${B.nb ? "nb" : ""}"><span class="spr" style="background-image:url(${BOSS.feuille(id, 0)})"></span></span>
         <span class="bf-txt"><b>${bossVisibles() ? esc(B.nom) : "Boss masqué"}</b><span>${ok ? "Ouvrir un salon pour ce boss" : "Bats-le d'abord en solo dans l'arène"}</span>${S.raids?.[id] ? `<span class="bf-meta">Raid gagné ${S.raids[id]} fois</span>` : ""}</span></button>`;
@@ -1097,7 +1124,9 @@ function vRaidSalon() {
       <p class="enter" style="--i:1">Deux manches : d'abord le mini-boss qui garde le passage, puis le boss lui-même. Entre les deux, l'équipe regagne 25 PV. Toute l'équipe attaque en même temps. Ses PV augmentent avec le nombre de joueurs, et il frappe sur un minuteur : une attaque sur trois touche tout le monde. Une erreur, et il riposte sur toi.</p>
       ${local ? `<p class="muted enter" style="--i:2">Mode local : ouvre ce jeu dans un deuxième onglet pour jouer à deux sur cet ordinateur. Une fois le site en ligne, chacun rejoint depuis son téléphone.</p>` : ""}
       ${raid.msg ? `<div class="enter feedback bad">${esc(raid.msg)}</div>` : ""}
-      <h2 class="enter" style="--i:2">Rejoindre un salon</h2>
+      <h2 class="enter" style="--i:2">Salons ouverts</h2>
+      <div class="boss-liste" id="salons-ouverts">${listeSalons()}</div>
+      <h2 class="enter" style="--i:2">Rejoindre avec un code</h2>
       <div class="rejoindre enter" style="--i:3"><label class="champ"><span>Code à 4 lettres</span><input id="code-raid" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
         ${!window.COMPTE ? `<label class="champ"><span>Ton pseudo</span><input id="pseudo-raid" maxlength="20" value="${esc(monPseudo())}"></label>` : ""}</div>
       <h2 class="enter" style="--i:3">Ou ouvrir un salon</h2><div class="boss-liste">${boss}</div>`,
@@ -1381,6 +1410,7 @@ const actions = {
   },
   "raid-lancer"() { lancerRaid(); },
   "raid-quitter"() { quitterRaid(); },
+  "raid-join"(el) { lirePseudo(); connecter(el.dataset.v, false, null); },
   "raid-special"(el) { raidSpecial(el.dataset.v); },
   special(el) { special(el.dataset.v); },
   "retour-menu"() { (seance.rc || seance.combat).mode = "menu"; render(); },

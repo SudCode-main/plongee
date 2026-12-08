@@ -5,7 +5,7 @@
 const app = document.getElementById("app");
 const cfg = window.PLONGEE_CONFIG || {};
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const lancerJeu = () => { const s = document.createElement("script"); s.src = "app.js?v=19"; document.body.append(s); };
+const lancerJeu = () => { const s = document.createElement("script"); s.src = "app.js?v=20"; document.body.append(s); };
 
 if (!cfg.url || !cfg.anon || !window.supabase) { window.COMPTE = null; return lancerJeu(); }
 
@@ -17,6 +17,7 @@ const ERREURS = {
   "Email not confirmed": "Ouvre d'abord le mail de confirmation, puis reviens te connecter.",
   "User already registered": "Ce mail a déjà un compte : connecte-toi.",
   "Password should be at least 6 characters.": "Le mot de passe doit faire au moins 6 caractères.",
+  "email rate limit exceeded": "Trop d'inscriptions en ce moment : réessaie dans une heure.",
 };
 const traduire = e => ERREURS[e?.message] || (e?.message?.includes("fetch") ? "Pas de connexion internet." : "Erreur : " + (e?.message || "inconnue"));
 
