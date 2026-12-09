@@ -497,3 +497,7 @@ img.px { image-rendering: pixelated; }
 .sub-accueil { position: absolute; left: 22%; top: 50%; width: 34%; animation: flotte 3.2s ease-in-out infinite; }
 @keyframes flotte { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-8%) rotate(2deg); } }
 .boss-fiche.mini .portrait { width: 72px; height: 84px; }
+
+/* ---------- TD guidés dans un cadre ---------- */
+.ecran-td { padding: 0; max-width: none; }
+.td-cadre { position: fixed; left: 0; right: 0; top: 0; bottom: 72px; width: 100%; height: calc(100% - 72px); border: 0; background: var(--fond); }

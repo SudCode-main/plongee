@@ -13,6 +13,15 @@ const S = Object.assign({ perles: 0, streak: 0, last: null, box: {}, seen: {}, r
   JSON.parse(localStorage.getItem(KEY) || "{}"));
 S.set = Object.assign({ auto: false, lecture: false, grand: false, son: true, calme: false, libre: false, vitesse: 0.95 }, S.set);
 const save = () => { S._maj = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); window.COMPTE?.pousser(S); };
+// TD guidés (site physico, même origine sur GitHub Pages) ouverts dans un cadre : leur progression vit dans S.td, donc dans le profil
+const TD_URL = location.port === "8765" ? "http://localhost:8766/" : "../physico/";
+window.PLONGEE_TD = {
+  lire() { // première ouverture : reprend la progression déjà faite sur le site TD de cet appareil
+    if (!S.td) { try { S.td = JSON.parse(localStorage.getItem("physico-ts3a") || "{}"); } catch { S.td = {}; } }
+    return S.td;
+  },
+  ecrire() { save(); },
+};
 const today = () => new Date().toISOString().slice(0, 10);
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
 
@@ -318,6 +327,7 @@ const ICON = {
   retour: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>',
   carte: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7 8l5-5 5 5"/><path d="M4 21h16"/></svg>',
   aquarium: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 12q4 -6 12 -2l5 -4v12l-5 -4q-8 4 -12 -2z"/><circle cx="8" cy="11" r="1" fill="currentColor"/></svg>',
+  td: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h3"/></svg>',
   boutique: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="9" width="17" height="8" rx="4"/><path d="M9 9V6h6v3M20 13h1"/><circle cx="14" cy="13" r="1.5"/></svg>',
 };
 function hud(gauche) {
@@ -329,7 +339,7 @@ function hud(gauche) {
 }
 function nav(actif) {
   const t = (id, label) => `<button class="tab press ${actif === id ? "actif" : ""}" data-a="nav" data-v="${id}">${ICON[id]}<span>${label}</span></button>`;
-  return `<nav class="nav">${t("carte", "Cours")}${t("quiz", "Quiz")}${t("arene", "Arène")}${t("aquarium", "Aquarium")}${t("boutique", "Chantier")}</nav>`;
+  return `<nav class="nav">${t("carte", "Cours")}${t("quiz", "Quiz")}${t("td", "TD")}${t("arene", "Arène")}${t("aquarium", "Aquarium")}${t("boutique", "Chantier")}</nav>`;
 }
 
 // ---------- écran : le port (accueil) ----------
@@ -339,6 +349,7 @@ function nageursQuiz(haut = 18, pas = 14) {
     ? `<img class="px huitre-bac" src="${BOSS.sprite("huitre")}" alt="${p.nom}">`
     : `<div class="nageur" style="top:${haut + i * pas}%;--d:${14 + i * 3}s;--r:-${i * 4}s"><img class="px" src="${BOSS.sprite(p.id)}" alt="${p.nom}"></div>`).join("");
 }
+function vTD() { return { main: `<iframe class="td-cadre" src="${TD_URL}" title="TD guidés : physico-chimie et biogestion"></iframe>`, nav: nav("td") }; }
 function vPort() {
   const sites = ORDRE.map((w, i) => {
     const et = etapes(w), e = etoilesSite(w), max = et.length * 3, faits = et.filter(x => etoilesDe(x.id) > 0).length;
@@ -517,7 +528,7 @@ function render(nouveau) {
     document.body.classList.toggle("lecture", S.set.lecture);
     document.body.classList.toggle("grand", S.set.grand);
     document.body.classList.toggle("calme", S.set.calme);
-    const v = { port: vPort, quiz: vQuiz, arene: vArene, raid: vRaidSalon, carte: vCarte, aquarium: vAquarium, boutique: vBoutique, seance: vSeance, fin: vFin }[ecran]?.() || vPort();
+    const v = { port: vPort, quiz: vQuiz, arene: vArene, raid: vRaidSalon, carte: vCarte, aquarium: vAquarium, boutique: vBoutique, td: vTD, seance: vSeance, fin: vFin }[ecran]?.() || vPort();
     app.innerHTML = `<main class="ecran-${ecran}">${v.main}</main>` + (v.dock ? `<div class="dock ${v.nav ? "avec-nav" : ""}"><div>${v.dock}</div></div>` : "") + (v.nav || "") + (modal === "aide" ? vAide() : modal ? vReglages() : "");
     const inp = document.getElementById("calc-in"); if (inp) inp.focus();
     if (nouveau) {
@@ -526,7 +537,7 @@ function render(nouveau) {
       if (ecran === "seance" && S.set.auto) lire(texteCourant());
     }
   };
-  if (nouveau && document.startViewTransition && !S.set.calme) document.startViewTransition(dessiner); else dessiner();
+  if (nouveau && document.startViewTransition && !S.set.calme && ecran !== "td") document.startViewTransition(dessiner); else dessiner(); // pas de transition autour du cadre TD
 }
 
 function vSeance() {
@@ -1351,7 +1362,7 @@ function lancerNiveau(wid, k) {
 }
 
 const actions = {
-  nav(el) { choixSkin = null; aller({ carte: "port", quiz: "quiz", arene: "arene", aquarium: "aquarium", boutique: "boutique" }[el.dataset.v] || "port"); },
+  nav(el) { choixSkin = null; aller({ carte: "port", quiz: "quiz", arene: "arene", aquarium: "aquarium", boutique: "boutique", td: "td" }[el.dataset.v] || "port"); },
   site(el) { aller("carte", el.dataset.w); },
   niveau(el) { lancerNiveau(ecran === "fin" && seance?.wid ? seance.wid : monde, +el.dataset.k); },
   mission() { demarrer("Plongée du jour", mission()); },
